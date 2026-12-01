@@ -1,9 +1,8 @@
+import base64
 import os
 import re
 import secrets
-import smtplib
 from datetime import datetime, timedelta
-from email.message import EmailMessage
 from functools import wraps
 
 import requests
@@ -50,8 +49,8 @@ UPLOAD_DIR = os.path.join(PERSISTENT_DIR, "uploads")  # not a public folder
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 Image.MAX_IMAGE_PIXELS = 25_000_000  # refuse absurdly large images
 
-MAIL_USER = os.environ.get("MAIL_USER")  # Gmail address that sends the invitations
-MAIL_PASS = os.environ.get("MAIL_PASS")  # Gmail App Password (not your normal password)
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+MAIL_FROM = os.environ.get("MAIL_FROM", "").strip()
 
 TEXTBEE_API_KEY = os.environ.get("TEXTBEE_API_KEY", "").strip()
 TEXTBEE_DEVICE_ID = (
@@ -313,46 +312,54 @@ def looks_like_sms_quota_error(err_text):
 
 
 def send_invitation_email(inv, r):
-    body = (f"Hello {r.name},\n\n{inv.message}\n\n"
-            f"Event: {inv.title}\nWhen: {inv.event_date:%B %d, %Y %I:%M %p}\n"
-            f"Where: {inv.venue}\n")
+    if not r.email:
+        raise ValueError("No email address saved for this guest.")
+
+    link = url_for("public_invitation", token=r.token, _external=True)
+    body = (
+        f"Hello {r.name},\n\n{inv.message}\n\n"
+        f"Event: {inv.title}\n"
+        f"When: {inv.event_date:%B %d, %Y %I:%M %p}\n"
+        f"Where: {inv.venue}\n"
+        f"View invitation: {link}\n"
+    )
     if inv.attachment_original_name:
         body += f"Attachment: {inv.attachment_original_name}\n"
 
-    if not MAIL_USER or not MAIL_PASS:  # dev mode: print instead of sending
+    if not RESEND_API_KEY or not MAIL_FROM:  # dev mode: print instead of sending
         print(f"\n--- EMAIL to {r.email} ---\n{body}")
         if inv.attachment_filename:
             print(f"[Attachment: {inv.attachment_original_name} -> {inv.attachment_filename}]")
         return
 
-    msg = EmailMessage()
-    msg["Subject"] = f"You're invited: {inv.title}"
-    msg["From"] = MAIL_USER
-    msg["To"] = r.email  # one email per person, so guests never see each other
-    msg.set_content(body)
+    payload = {
+        "from": MAIL_FROM,
+        "to": [r.email],
+        "subject": f"You're invited: {inv.title}",
+        "text": body,
+    }
 
     if inv.attachment_filename:
         attach_path = os.path.join(UPLOAD_DIR, inv.attachment_filename)
         if os.path.isfile(attach_path):
-            ext = inv.attachment_filename.rsplit(".", 1)[-1].lower()
-            if ext == "pdf":
-                maintype, subtype = "application", "pdf"
-            elif ext == "jpg":
-                maintype, subtype = "image", "jpeg"
-            else:
-                maintype, subtype = "image", "png"
             with open(attach_path, "rb") as f:
-                msg.add_attachment(
-                    f.read(),
-                    maintype=maintype,
-                    subtype=subtype,
-                    filename=inv.attachment_original_name or f"attachment.{ext}",
-                )
+                encoded = base64.b64encode(f.read()).decode("ascii")
+            payload["attachments"] = [{
+                "filename": inv.attachment_original_name or inv.attachment_filename,
+                "content": encoded,
+            }]
 
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as server:
-        server.starttls()
-        server.login(MAIL_USER, MAIL_PASS)
-        server.send_message(msg)
+    resp = requests.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {RESEND_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        json=payload,
+        timeout=20,
+    )
+    if resp.status_code >= 400:
+        raise RuntimeError(f"Resend HTTP {resp.status_code}: {resp.text}")
 
 
 def send_invitation_sms(inv, r):
