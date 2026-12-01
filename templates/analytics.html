@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Analytics — Invitation System{% endblock %}
+{% block content %}
+<style>
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: #fff;
+    border: 1px solid rgba(17, 24, 39, 0.1);
+    border-radius: 14px;
+    padding: 1.15rem 1.25rem;
+  }
+
+  .stat-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .stat-value {
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #111827;
+    margin: 0.25rem 0;
+    line-height: 1.1;
+  }
+
+  .stat-sub {
+    font-size: 0.88rem;
+    color: #4b5563;
+  }
+
+  .analytics-split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .meter-row {
+    margin-top: 0.9rem;
+  }
+
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.92rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .meter-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: #111827;
+    transition: width 0.25s ease;
+  }
+
+  .meter-fill.sms {
+    background: #059669;
+  }
+
+  .meter-fill.views {
+    background: #d97706;
+  }
+
+  .channel-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+
+  .channel-chip {
+    flex: 1 1 120px;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: #f9fafb;
+    border: 1px solid rgba(17, 24, 39, 0.08);
+  }
+
+  .channel-chip strong {
+    display: block;
+    font-size: 1.35rem;
+    color: #111827;
+  }
+
+  .channel-chip span {
+    font-size: 0.84rem;
+    color: #6b7280;
+  }
+</style>
+
+<div class="page-head">
+  <div>
+    <h1>Analytics</h1>
+    <p class="sub">Delivery performance, guest channels, and invitation link opens.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="{{ url_for('invitation_new') }}">New invitation</a>
+  </div>
+</div>
+
+<!-- Top KPI Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Events</div>
+    <div class="stat-value">{{ total_events }}</div>
+    <div class="stat-sub">{{ upcoming_events }} upcoming · {{ past_events }} past</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Total Guests</div>
+    <div class="stat-value">{{ total_guests }}</div>
+    <div class="stat-sub">Across all invitations</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">SMS Sent</div>
+    <div class="stat-value">{{ sms_sent }} <span style="font-size:1.1rem;font-weight:500;color:#6b7280">/ {{ sms_eligible }}</span></div>
+    <div class="stat-sub">{{ sms_rate }}% of SMS-enabled guests</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Link Opens</div>
+    <div class="stat-value">{{ link_views }}</div>
+    <div class="stat-sub">{{ view_rate }}% of guests opened their invite link</div>
+  </div>
+</div>
+
+<!-- Channel & Delivery Breakdown -->
+<div class="analytics-split">
+  <section class="panel" style="margin:0">
+    <h2>Delivery Rates</h2>
+    <p class="hint">Sent invitations vs. eligible guests per channel.</p>
+
+    <div class="meter-row">
+      <div class="meter-head">
+        <span>Email Delivery ({{ emails_sent }}/{{ email_eligible }})</span>
+        <strong>{{ email_rate }}%</strong>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill" data-width="{{ email_rate }}"></div>
+      </div>
+    </div>
+
+    <div class="meter-row">
+      <div class="meter-head">
+        <span>SMS Delivery ({{ sms_sent }}/{{ sms_eligible }})</span>
+        <strong>{{ sms_rate }}%</strong>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill sms" data-width="{{ sms_rate }}"></div>
+      </div>
+    </div>
+
+    <div class="meter-row">
+      <div class="meter-head">
+        <span>Invitation Link Opens ({{ link_views }}/{{ total_guests }})</span>
+        <strong>{{ view_rate }}%</strong>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill views" data-width="{{ view_rate }}"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin:0">
+    <h2>Guest Contact Mix & Team</h2>
+    <p class="hint">How guests are configured across your invitations.</p>
+
+    <div class="channel-pills">
+      <div class="channel-chip">
+        <strong>{{ both_channels_count }}</strong>
+        <span>Email + SMS</span>
+      </div>
+      <div class="channel-chip">
+        <strong>{{ email_only_count }}</strong>
+        <span>Email only</span>
+      </div>
+      <div class="channel-chip">
+        <strong>{{ sms_only_count }}</strong>
+        <span>SMS only</span>
+      </div>
+    </div>
+
+    <div class="channel-pills" style="margin-top:0.75rem">
+      <div class="channel-chip">
+        <strong>{{ approved_editors }}</strong>
+        <span>Approved editors</span>
+      </div>
+      <div class="channel-chip">
+        <strong>{{ pending_editors }}</strong>
+        <span>Pending approval</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Event Breakdown Table -->
+<div class="page-head" style="margin-bottom:0.75rem">
+  <div>
+    <h2>Event Breakdown</h2>
+    <p class="sub">Click any event to open its guest list and send actions.</p>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <tr>
+      <th>Event</th>
+      <th>Date</th>
+      <th>Guests</th>
+      <th>Emailed</th>
+      <th>SMS Sent</th>
+      <th>Opened Link</th>
+      <th>Reached</th>
+    </tr>
+    {% for item in event_stats %}
+    <tr>
+      <td>
+        <a href="{{ url_for('invitation_view', inv_id=item.inv.id) }}"><strong>{{ item.inv.title }}</strong></a>
+        {% if item.is_upcoming %}
+          <span class="pill pill-ok" style="margin-left:6px">Upcoming</span>
+        {% else %}
+          <span class="pill pill-wait" style="margin-left:6px">Past</span>
+        {% endif %}
+      </td>
+      <td>{{ item.inv.event_date.strftime('%b %d, %Y') }}</td>
+      <td>{{ item.total }}</td>
+      <td>{{ item.emails_sent }} / {{ item.email_eligible }}</td>
+      <td>{{ item.sms_sent }} / {{ item.sms_eligible }}</td>
+      <td>{{ item.views }}</td>
+      <td><strong>{{ item.reach_pct }}%</strong></td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="7" class="empty-row">No events created yet.</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<script>
+  document.querySelectorAll(".meter-fill[data-width]").forEach(function (el) {
+    const pct = Math.max(0, Math.min(100, Number(el.dataset.width) || 0));
+    el.style.width = pct + "%";
+  });
+</script>
+{% endblock %}

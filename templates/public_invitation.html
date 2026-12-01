@@ -1,0 +1,59 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ inv.title }}{% endblock %}
+
+{% block content %}
+
+<section class="ticket ticket-lg">
+
+  <div class="ticket-date">
+
+    <span class="month">
+      {{ inv.event_date.strftime('%b') }}
+    </span>
+
+    <span class="day">
+      {{ inv.event_date.day }}
+    </span>
+
+    <span class="year">
+      {{ inv.event_date.year }}
+    </span>
+
+  </div>
+
+  <div class="ticket-body">
+
+    <p class="sub">
+      You are invited, {{ recipient.name }}!
+    </p>
+
+    <h1>{{ inv.title }}</h1>
+
+    <dl class="facts">
+
+      <div>
+        <dt>When</dt>
+        <dd>
+          {{ inv.event_date.strftime('%A, %B %d, %Y') }}
+          at {{ inv.event_date.strftime('%I:%M %p').lstrip('0') }}
+        </dd>
+      </div>
+
+      <div>
+        <dt>Where</dt>
+        <dd>{{ inv.venue }}</dd>
+      </div>
+
+    </dl>
+
+    <p class="message">
+      {{ inv.message }}
+    </p>
+
+  </div>
+
+</section>
+
+{% endblock %}

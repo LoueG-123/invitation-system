@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit invitation' if inv else 'New invitation' }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('invitation_view', inv_id=inv.id) if inv else url_for('dashboard') }}">Back</a>
+<div class="page-head"><h1>{{ 'Edit invitation' if inv else 'New invitation' }}</h1></div>
+<form method="post" enctype="multipart/form-data" class="panel form-narrow">
+  <label class="field"><span>Title</span>
+    <input name="title" required value="{{ inv.title if inv }}"></label>
+  <label class="field"><span>Message to guests</span>
+    <textarea name="message" rows="6" required>{{ inv.message if inv }}</textarea></label>
+  <label class="field"><span>Date and time</span>
+    <input name="event_date" type="datetime-local" required
+           value="{{ inv.event_date.strftime('%Y-%m-%dT%H:%M') if inv }}"></label>
+  <label class="field"><span>Venue</span>
+    <input name="venue" required value="{{ inv.venue if inv }}"></label>
+  <label class="field"><span>Attachment (optional — PDF, PNG, JPG)</span>
+    <input name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+    {% if inv and inv.attachment_filename %}
+      <span class="hint">
+        Current file:
+        <a href="{{ url_for('invitation_attachment', inv_id=inv.id) }}" target="_blank" rel="noopener">
+          {{ inv.attachment_original_name or inv.attachment_filename }}
+        </a>
+      </span>
+      <label class="check">
+        <input type="checkbox" name="remove_attachment" value="1">
+        <span>Remove current attachment</span>
+      </label>
+    {% endif %}
+  </label>
+  <div class="actions">
+    <button class="btn btn-primary">{{ 'Save changes' if inv else 'Create invitation' }}</button>
+    <a class="btn" href="{{ url_for('invitation_view', inv_id=inv.id) if inv else url_for('dashboard') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

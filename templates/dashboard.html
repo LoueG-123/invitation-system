@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Invitations{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Invitations</h1>
+    <p class="sub">{{ invitations|length }} invitation{{ '' if invitations|length == 1 else 's' }}</p>
+  </div>
+  {% if current_user.role == 'admin' %}
+  <a class="btn btn-primary" href="{{ url_for('invitation_new') }}">New invitation</a>
+  {% endif %}
+</div>
+
+{% if current_user.role == 'editor' and not current_user.full_name %}
+<div class="notice">Add your full name, phone number and position so the admin can reach you. <a href="{{ url_for('profile') }}">Complete your profile</a></div>
+{% endif %}
+
+{% if invitations %}
+<div class="tickets">
+  {% for inv in invitations %}
+  {% set n = inv.recipients|length %}
+  <a class="ticket" href="{{ url_for('invitation_view', inv_id=inv.id) }}">
+    <div class="ticket-date">
+      <span class="month">{{ inv.event_date.strftime('%b') }}</span>
+      <span class="day">{{ inv.event_date.day }}</span>
+      <span class="year">{{ inv.event_date.year }}</span>
+    </div>
+    <div class="ticket-body">
+      <h2>{{ inv.title }}</h2>
+      <p class="meta">{{ inv.event_date.strftime('%I:%M %p').lstrip('0') }} at {{ inv.venue }}</p>
+      <p class="guests">{{ n }} guest{{ '' if n == 1 else 's' }}</p>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">
+  {% if current_user.role == 'admin' %}
+  <h2>No invitations yet</h2>
+  <p>Create an invitation, add your guests, then send it to all of them by email.</p>
+  <a class="btn btn-primary" href="{{ url_for('invitation_new') }}">Create your first invitation</a>
+  {% else %}
+  <h2>No invitations for you yet</h2>
+  <p>You will see an invitation here once the admin adds your email address to its guest list.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

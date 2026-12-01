@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}{{ inv.title }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('dashboard') }}">Back to invitations</a>
+
+<section class="ticket ticket-lg">
+  <div class="ticket-date">
+    <span class="month">{{ inv.event_date.strftime('%b') }}</span>
+    <span class="day">{{ inv.event_date.day }}</span>
+    <span class="year">{{ inv.event_date.year }}</span>
+  </div>
+  <div class="ticket-body">
+    <h1>{{ inv.title }}</h1>
+    <dl class="facts">
+      <div><dt>When</dt><dd>{{ inv.event_date.strftime('%A, %B %d') }} at {{ inv.event_date.strftime('%I:%M %p').lstrip('0') }}</dd></div>
+      <div><dt>Where</dt><dd>{{ inv.venue }}</dd></div>
+    </dl>
+    <p class="message">{{ inv.message }}</p>
+
+    {% if inv.attachment_filename %}
+    {% set ext = inv.attachment_filename.rsplit('.', 1)[-1].lower() %}
+    <div class="attachment-preview" style="margin-top:0.9rem;margin-bottom:0.9rem;">
+      {% if ext in ('jpg', 'jpeg', 'png') %}
+      <a href="{{ url_for('invitation_attachment', inv_id=inv.id) }}" target="_blank" rel="noopener">
+        <img
+          src="{{ url_for('invitation_attachment', inv_id=inv.id) }}"
+          alt="{{ inv.attachment_original_name or 'Attached photo' }}"
+          style="max-width:100%;max-height:280px;border-radius:10px;display:block;object-fit:contain;"
+        >
+      </a>
+      {% else %}
+      <p class="hint">
+        Attachment:
+        <a href="{{ url_for('invitation_attachment', inv_id=inv.id) }}" target="_blank" rel="noopener">
+          {{ inv.attachment_original_name or inv.attachment_filename }}
+        </a>
+      </p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="actions">
+      {% if current_user.role == 'admin' %}
+      <a class="btn" href="{{ url_for('invitation_edit', inv_id=inv.id) }}">Edit details</a>
+      <form class="inline" method="post" action="{{ url_for('invitation_delete', inv_id=inv.id) }}"
+            onsubmit="return confirm('Delete this invitation and its guest list?')">
+        <button class="btn btn-danger">Delete invitation</button>
+      </form>
+      {% else %}
+      <form class="inline" method="post" action="{{ url_for('invitation_remove_mine', inv_id=inv.id) }}"
+            onsubmit="return confirm('Remove this invitation from your list? The admin keeps it.')">
+        <button class="btn btn-danger">Delete</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if current_user.role == 'admin' %}
+{% set unsent = inv.recipients|selectattr('email')|rejectattr('sent_at')|list|length %}
+{% set unsent_sms = inv.recipients|selectattr('phone')|rejectattr('sms_sent_at')|list|length %}
+
+{% if sms_quota %}
+<div class="panel" style="margin-top:1rem;border-color:#f59e0b;background:#fffbeb;">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;">
+    <div>
+      <strong style="color:#92400e;">SMS Quota &amp; Credits</strong>
+      <p class="hint" style="margin-top:0.25rem;color:#78350f;">
+        Sent {{ sms_quota.sent_this_month }}/{{ sms_quota.month_limit }} this month
+        ({{ sms_quota.month_remaining }} left) and {{ sms_quota.sent_today }}/{{ sms_quota.day_limit }} today
+        ({{ sms_quota.day_remaining }} left).
+      </p>
+    </div>
+    <a class="btn btn-primary" href="{{ sms_quota.billing_url }}" target="_blank" rel="noopener noreferrer">
+      Buy credits on textbee.dev
+    </a>
+  </div>
+</div>
+{% endif %}
+
+<div class="page-head" style="margin-bottom:.75rem">
+  <div>
+    <h2>Guests</h2>
+    <p class="sub">{{ inv.recipients|length }} on the list, {{ unsent }} not emailed yet, {{ unsent_sms }} SMS pending</p>
+  </div>
+  <div class="actions">
+    <form class="inline" method="post" action="{{ url_for('invitation_send', inv_id=inv.id) }}">
+      <button class="btn btn-primary" {% if unsent == 0 %}disabled{% endif %}>
+        {% if unsent == 0 %}Everyone has been emailed{% else %}Send to {{ unsent }} guest{{ '' if unsent == 1 else 's' }}{% endif %}
+      </button>
+    </form>
+    <form class="inline" method="post" action="{{ url_for('invitation_send_sms', inv_id=inv.id) }}">
+      <button class="btn" {% if unsent_sms == 0 %}disabled{% endif %}>
+        Send {{ unsent_sms }} SMS
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="table-wrap">
+<table>
+  <tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr>
+  {% for r in inv.recipients %}
+  <tr>
+    <td>{{ r.name }}</td>
+    <td>{{ r.email or '—' }}</td>
+    <td>{{ r.phone or '—' }}</td>
+    <td>
+      {% if r.email %}
+        {% if r.sent_at %}<span class="pill pill-ok">Emailed</span>{% else %}<span class="pill pill-wait">Email pending</span>{% endif %}
+      {% endif %}
+      {% if r.phone %}
+        {% if r.sms_sent_at %}<span class="pill pill-ok">SMS sent</span>{% else %}<span class="pill pill-wait">SMS pending</span>{% endif %}
+      {% endif %}
+      {% if r.hidden %} <span class="hint">Removed from their list</span>{% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="empty-row">No guests yet. Add an approved editor or add a guest below.</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<!-- SHARE TO -->
+<section class="panel" style="margin-top:1rem" id="share-to-section">
+  <h2>Share to</h2>
+  <p class="hint">Choose a guest to personalize the invitation message and link, then copy or share it.</p>
+
+  <div class="share-field">
+    <label for="share-recipient">Recipient</label>
+    <select id="share-recipient" class="share-select">
+      <option value=""
+              data-email=""
+              data-link="{{ url_for('invitation_view', inv_id=inv.id, _external=True) }}">
+        General invitation link
+      </option>
+      {% for r in inv.recipients %}
+      <option value="{{ r.name }}"
+              data-email="{{ r.email or '' }}"
+              data-link="{{ url_for('public_invitation', token=r.token, _external=True) }}">
+        {{ r.name }}{% if r.email %} ({{ r.email }}){% elif r.phone %} ({{ r.phone }}){% endif %}
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="share-field">
+    <label for="share-message-box">Invitation message</label>
+    <textarea id="share-message-box" class="share-textarea" rows="7"></textarea>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn btn-primary" id="share-copy-btn">Copy message</button>
+    <a class="btn" id="share-email-btn" href="#">Email</a>
+    <button type="button" class="btn" id="share-apps-btn">More apps...</button>
+    <span id="share-status" class="hint share-status" aria-live="polite"></span>
+  </div>
+</section>
+
+<script type="application/json" id="share-event-data">
+{
+  "title": {{ inv.title|tojson }},
+  "when": {{ inv.event_date.strftime('%B %d, %Y at %I:%M %p')|tojson }},
+  "venue": {{ inv.venue|tojson }},
+  "message": {{ inv.message|tojson }}
+}
+</script>
+
+<script>
+(function () {
+  const dataEl = document.getElementById("share-event-data");
+  const recipientSelect = document.getElementById("share-recipient");
+  const messageBox = document.getElementById("share-message-box");
+  const copyBtn = document.getElementById("share-copy-btn");
+  const emailBtn = document.getElementById("share-email-btn");
+  const appsBtn = document.getElementById("share-apps-btn");
+  const statusEl = document.getElementById("share-status");
+
+  if (!dataEl || !recipientSelect || !messageBox) return;
+
+  const eventInfo = JSON.parse(dataEl.textContent);
+
+  if (!navigator.share && appsBtn) {
+    appsBtn.hidden = true;
+  }
+
+  function updateShareContent() {
+    const opt = recipientSelect.options[recipientSelect.selectedIndex];
+    const guestName = opt ? opt.value : "";
+    const guestEmail = opt ? (opt.dataset.email || "") : "";
+    const guestLink = opt ? (opt.dataset.link || "") : "";
+
+    const greeting = guestName ? `Hi ${guestName}!\n\n` : "";
+    const text =
+      `${greeting}You are invited to ${eventInfo.title}.\n\n` +
+      `Date: ${eventInfo.when}\n` +
+      `Venue: ${eventInfo.venue}\n\n` +
+      `${eventInfo.message}\n\n` +
+      `View your invitation here:\n${guestLink}`;
+
+    messageBox.value = text;
+    if (emailBtn) {
+      const subject = encodeURIComponent(`You're invited: ${eventInfo.title}`);
+      emailBtn.href = `mailto:${encodeURIComponent(guestEmail)}?subject=${subject}&body=${encodeURIComponent(text)}`;
+    }
+  }
+
+  recipientSelect.addEventListener("change", function () {
+    if (statusEl) statusEl.textContent = "";
+    updateShareContent();
+  });
+
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async function () {
+      try {
+        await navigator.clipboard.writeText(messageBox.value);
+        if (statusEl) statusEl.textContent = "Invitation copied to clipboard.";
+      } catch (error) {
+        messageBox.select();
+        const copied = document.execCommand("copy");
+        if (statusEl) {
+          statusEl.textContent = copied
+            ? "Invitation copied to clipboard."
+            : "Unable to copy automatically. Please copy manually.";
+        }
+      }
+    });
+  }
+
+  if (appsBtn) {
+    appsBtn.addEventListener("click", async function () {
+      const opt = recipientSelect.options[recipientSelect.selectedIndex];
+      const shareUrl = opt ? (opt.dataset.link || window.location.href) : window.location.href;
+      try {
+        await navigator.share({
+          title: eventInfo.title,
+          text: messageBox.value,
+          url: shareUrl
+        });
+        if (statusEl) statusEl.textContent = "Shared.";
+      } catch (err) {
+        if (err && err.name !== "AbortError" && statusEl) {
+          statusEl.textContent = "Sharing cancelled or unavailable.";
+        }
+      }
+    });
+  }
+
+  updateShareContent();
+})();
+</script>
+
+<!-- APPROVED EDITORS -->
+{% if editors %}
+<section class="panel" style="margin-top:1.5rem">
+  <h2>Add approved editors</h2>
+  <p class="hint">Their email comes from their Google sign-in, so there is nothing to type.</p>
+  <form method="post" action="{{ url_for('recipients_from_editors', inv_id=inv.id) }}">
+    <div class="pick">
+      {% for u in editors %}
+      <label>
+        <img class="avatar" alt="" referrerpolicy="no-referrer" src="{{ url_for('avatar', user_id=u.id, v=u.photo_filename or '') }}">
+        <span class="pick-text"><strong>{{ u.display_name }}</strong><span>{{ u.email }}</span></span>
+        <input type="checkbox" name="editor_ids" value="{{ u.id }}">
+      </label>
+      {% endfor %}
+    </div>
+    <button class="btn btn-primary">Add selected editors</button>
+  </form>
+</section>
+{% endif %}
+
+<!-- ADD GUEST (NAME, EMAIL, NUMBER) -->
+<section class="panel" style="margin-top:1rem">
+  <h2>Add guest</h2>
+  <p class="hint">For guests who are not editors. Enter an email address, a mobile number, or both.</p>
+  <form class="row" method="post" action="{{ url_for('recipient_add', inv_id=inv.id) }}">
+    <input name="name" placeholder="Name" aria-label="Guest name" required>
+    <input name="email" type="email" placeholder="Email address" aria-label="Guest email">
+    <div class="actions" style="flex-wrap:nowrap;">
+      <input name="phone" type="tel" placeholder="09XX XXX XXXX" aria-label="Guest phone number">
+      <button class="btn">Add guest</button>
+    </div>
+  </form>
+</section>
+
+<!-- ADD SMS GUEST (NAME AND NUMBER ONLY) -->
+<section class="panel" style="margin-top:1rem">
+  <h2>Add guest (phone number only)</h2>
+  <p class="hint">Add a guest with only their name and mobile number to send invitations via SMS.</p>
+  <form class="row" method="post" action="{{ url_for('recipient_add', inv_id=inv.id) }}">
+    <input name="name" placeholder="Name" aria-label="SMS guest name" required>
+    <div class="actions" style="flex-wrap:nowrap;">
+      <input name="phone" type="tel" placeholder="09XX XXX XXXX" aria-label="SMS guest phone number" required>
+      <button class="btn">Add guest</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

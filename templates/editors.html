@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Editors{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Users</h1>
+    <p class="sub">People who signed in with Google. Approve them so they can use the system.</p>
+  </div>
+</div>
+<div class="table-wrap">
+<table>
+  <tr><th>Editor</th><th>Number</th><th>Position</th><th>Birthdate</th><th>Status</th><th></th></tr>
+  {% for u in users %}
+  <tr>
+    <td>
+      <div class="who">
+        <img class="avatar" alt="" referrerpolicy="no-referrer" src="{{ url_for('avatar', user_id=u.id, v=u.photo_filename or '') }}">
+        <div><strong>{{ u.full_name or u.name or 'No name yet' }}</strong><span>{{ u.email }}</span></div>
+      </div>
+    </td>
+    <td>{{ u.phone or '—' }}</td>
+    <td>{{ u.position or '—' }}</td>
+    <td>{{ u.birthdate.strftime('%b %d, %Y') if u.birthdate else '—' }}</td>
+    <td>{% if u.approved %}<span class="pill pill-ok">Approved</span>{% else %}<span class="pill pill-wait">Waiting</span>{% endif %}</td>
+    <td>
+      <div class="actions" style="flex-wrap:nowrap">
+        {% if not u.approved %}
+        <form class="inline" method="post" action="{{ url_for('editor_action', user_id=u.id, action='approve') }}"><button class="btn btn-primary btn-small">Approve</button></form>
+        {% else %}
+        <form class="inline" method="post" action="{{ url_for('editor_action', user_id=u.id, action='block') }}"><button class="btn btn-small">Block</button></form>
+        {% endif %}
+        <form class="inline" method="post" action="{{ url_for('editor_action', user_id=u.id, action='remove') }}"
+              onsubmit="return confirm('Remove this editor?')"><button class="btn btn-danger btn-small">Remove</button></form>
+      </div>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="empty-row">No one has signed in with Google yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Invitation System{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+  .approval-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #111827;
+    color: #fff;
+    text-decoration: none;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: transform 0.15s ease;
+  }
+
+  .approval-toast:hover {
+    transform: translateY(-2px);
+  }
+
+  .approval-toast-badge {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #111827;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .approval-toast-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  .approval-toast-text small {
+    color: #d1d5db;
+  }
+</style>
+</head>
+<body>
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('login') }}">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3.5 7.5 12 13l8.5-5.5"/></svg>
+    </span>
+    Invitation System
+  </a>
+  {% if current_user.is_authenticated %}
+  <nav class="nav" aria-label="Main">
+    <a href="{{ url_for('dashboard') }}" {% if request.endpoint in ('dashboard', 'invitation_view', 'invitation_edit', 'invitation_new') %}aria-current="page"{% endif %}>Invitations</a>
+    {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('editors') }}" {% if request.endpoint == 'editors' %}aria-current="page"{% endif %}>Users</a>
+    <a href="{{ url_for('analytics') }}" {% if request.endpoint == 'analytics' %}aria-current="page"{% endif %}>Analytics</a>
+    {% endif %}
+  </nav>
+  <div class="account">
+    <a class="account-link" href="{{ url_for('profile') }}">
+      <img class="avatar" alt="" referrerpolicy="no-referrer" src="{{ url_for('avatar', user_id=current_user.id, v=current_user.photo_filename or '') }}">
+      <span class="name">{{ current_user.display_name }}</span>
+      <span class="role-tag">{{ current_user.role }}</span>
+    </a>
+    <a class="signout" href="{{ url_for('logout') }}">Sign out</a>
+  </div>
+  {% endif %}
+</header>
+<main class="page">
+  {% for m in get_flashed_messages() %}<div class="notice" role="status">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% if current_user.is_authenticated and current_user.role == 'admin' and (pending_approvals_count or 0) > 0 and request.endpoint != 'editors' %}
+<a class="approval-toast" href="{{ url_for('editors') }}" aria-label="Pending editor approvals">
+  <span class="approval-toast-badge">{{ pending_approvals_count }}</span>
+  <span class="approval-toast-text">
+    <strong>Pending Approval</strong>
+    <small>Tap to review editor{{ '' if pending_approvals_count == 1 else 's' }}</small>
+  </span>
+</a>
+{% endif %}
+{% endblock %}
+</body>
+</html>

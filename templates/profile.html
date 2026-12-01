@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}My information{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>My information</h1>
+    <p class="sub">Only the admin can see these details.</p>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" class="profile-grid">
+  <section class="panel photo-card">
+    <img class="avatar-lg" alt="Your profile picture" referrerpolicy="no-referrer"
+         src="{{ url_for('avatar', user_id=current_user.id, v=current_user.photo_filename or '') }}">
+    <label class="field"><span>Profile picture</span>
+      <input name="photo" type="file" accept="image/png,image/jpeg">
+    </label>
+    <p class="hint">JPG or PNG, up to 5 MB.
+      {% if current_user.photo_filename %}You are using an uploaded photo.
+      {% elif current_user.picture_url %}You are using your Google photo. Upload a file to replace it.
+      {% else %}Sign in with Google to use your Google photo.{% endif %}
+    </p>
+    {% if current_user.photo_filename %}
+    <label class="check" style="justify-content:center">
+      <input type="checkbox" name="remove_photo" value="1">
+      <span>Remove my uploaded photo{% if current_user.picture_url %} and use my Google photo{% endif %}</span>
+    </label>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <label class="field"><span>Full name</span>
+      <input name="full_name" maxlength="150" required value="{{ current_user.full_name or current_user.name or '' }}"></label>
+    <label class="field"><span>Email</span>
+      <input value="{{ current_user.email or 'No email on this account' }}" disabled></label>
+    <label class="field"><span>Phone number</span>
+      <input name="phone" type="tel" maxlength="20" placeholder="09XX XXX XXXX" value="{{ current_user.phone or '' }}"></label>
+    <label class="field"><span>Position or occupation</span>
+      <input name="position" maxlength="100" placeholder="For example: student, teacher, organizer" value="{{ current_user.position or '' }}"></label>
+    <label class="field"><span>Birthdate</span>
+      <input name="birthdate" type="date" value="{{ current_user.birthdate.strftime('%Y-%m-%d') if current_user.birthdate else '' }}"></label>
+    <button class="btn btn-primary">Save changes</button>
+  </section>
+</form>
+{% endblock %}

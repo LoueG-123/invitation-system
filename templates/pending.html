@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Waiting for approval{% endblock %}
+{% block content %}
+<div class="panel center-card">
+  <span class="pill pill-wait">Waiting for approval</span>
+  <h1 style="font-size:1.7rem;margin-bottom:.75rem">Thanks, we have your email</h1>
+  <p>You signed in as <strong>{{ email }}</strong>. The admin can now see your email and will approve your account. Sign in again after that.</p>
+  <a class="btn" href="{{ url_for('login') }}">Back to sign in</a>
+</div>
+{% endblock %}
