@@ -326,7 +326,8 @@ def send_invitation_email(inv, r):
     if inv.attachment_original_name:
         body += f"Attachment: {inv.attachment_original_name}\n"
 
-    if not RESEND_API_KEY or not MAIL_FROM:  # dev mode: print instead of sending
+    if not RESEND_API_KEY or not MAIL_FROM:
+        print(f"[RESEND SKIPPED] Set RESEND_API_KEY and MAIL_FROM in Railway Variables. Target: {r.email}")
         print(f"\n--- EMAIL to {r.email} ---\n{body}")
         if inv.attachment_filename:
             print(f"[Attachment: {inv.attachment_original_name} -> {inv.attachment_filename}]")
@@ -921,12 +922,13 @@ def invitation_send(inv_id):
     inv = db.get_or_404(Invitation, inv_id)
     sent = 0
     for r in inv.recipients:
-        if r.email and r.sent_at is None:  # only people with an email who haven't been emailed yet
+        if r.email and r.sent_at is None:
             try:
                 send_invitation_email(inv, r)
                 r.sent_at = datetime.now()
                 sent += 1
             except Exception as e:
+                print(f"[EMAIL ERROR] {r.email}: {e}")
                 flash(f"Failed for {r.email}: {e}")
     db.session.commit()
     flash(f"Sent {sent} invitation(s).")

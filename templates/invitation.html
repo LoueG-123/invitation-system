@@ -3,6 +3,16 @@
 {% block content %}
 <a class="back" href="{{ url_for('dashboard') }}">Back to invitations</a>
 
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <div class="panel" style="margin-top:0.75rem;border-color:#ef4444;background:#fef2f2;color:#991b1b;">
+      {% for msg in messages %}
+        <p style="margin:0.25rem 0;">{{ msg }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
 <section class="ticket ticket-lg">
   <div class="ticket-date">
     <span class="month">{{ inv.event_date.strftime('%b') }}</span>
@@ -112,7 +122,6 @@
       {% if r.phone %}
         {% if r.sms_sent_at %}<span class="pill pill-ok">SMS sent</span>{% else %}<span class="pill pill-wait">SMS pending</span>{% endif %}
       {% endif %}
-      {% if r.hidden %} <span class="hint">Removed from their list</span>{% endif %}
     </td>
   </tr>
   {% else %}
